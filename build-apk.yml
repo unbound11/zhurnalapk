@@ -1,0 +1,67 @@
+name: Сборка APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Установка зависимостей
+        run: npm install
+
+      - name: Проверка логики журнала
+        run: npm test
+
+      - name: Сборка веб-части
+        run: npm run build
+
+      - name: Создание Android-проекта
+        run: npx cap add android
+
+      - name: Иконки приложения
+        run: npx capacitor-assets generate --android
+        continue-on-error: true
+
+      - name: Синхронизация с Android
+        run: npx cap sync android
+
+      - name: Постоянный ключ подписи (чтобы новую версию можно было ставить поверх старой)
+        run: |
+          mkdir -p ~/.android
+          cp keystore/debug.keystore ~/.android/debug.keystore
+
+      - name: Сборка APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Файл APK в результатах запуска
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhurnal-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Публикация APK в Releases (для скачивания с телефона)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Журнал — сборка ${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Доступ только по секретному коду журнала (12 случайных символов).
+    // Перечислить все журналы нельзя — открыть можно лишь тот, чей код знаешь.
+    match /journals/{code} {
+      allow get, create, update: if true;
+      allow list, delete: if false;
+      match /{document=**} {
+        allow read, write: if true;
+      }
+    }
+  }
+}
